@@ -100,7 +100,7 @@ if some python is missing, you can pip or conda install, then rebuild PyTorch ti
  ` `enumDevices();``
   `return 0;`
 `}`
- 
+    *  build device_enum with DPCPP
      clang++ -I $DPCPP_ROOT/include/sycl device_enum.cpp -L $DPCPP_ROOT/lib -fsycl -o device_enum
     ./device_enum
 
@@ -110,7 +110,7 @@ if some python is missing, you can pip or conda install, then rebuild PyTorch ti
   Intel(R) Gen9 HD Graphics NEO
   Intel(R) Corporation 
    * build gpu-extension-release
-make sure you are in myvenv environment by 
+   make sure you are in myvenv environment by 
 `conda activate myvenv` 
 `cd gpu-extension-release`
 `pip install -r requirements.txt`
@@ -197,79 +197,79 @@ Unzip contents created using pkgs from local machine in pkgs folder
    6. go back the above validate PyTorch for GPU till success
 
 
-# ipex.py
+`# ipex.py`
 
-import torch
-import torch.nn as nn
-from torch.utils import mkldnn
-from torch.utils.data import Dataset, DataLoader
-#import intel_pytorch_extension as ipex
-import torch_ipex
-dpcpp_device = torch.device("dpcpp")
+`import torch`
+`import torch.nn as nn`
+`from torch.utils import mkldnn`
+`from torch.utils.data import Dataset, DataLoader`
+`#import intel_pytorch_extension as ipex`
+`import torch_ipex`
+`dpcpp_device = torch.device("dpcpp")`
 
-'''
-BS_TRAIN: Batch size for training data
-BS_TEST:  Batch size for testing data
-EPOCHNUM: Number of epoch for training
-'''
-BS_TRAIN = 50
-BS_TEST  = 10
-EPOCHNUM = 2
+`'''`
+`BS_TRAIN: Batch size for training data`
+`BS_TEST:  Batch size for testing data`
+`EPOCHNUM: Number of epoch for training`
+`'''`
+`BS_TRAIN = 50`
+`BS_TEST  = 10`
+`EPOCHNUM = 2`
 
-'''
-TestDataset class is inherited from torch.utils.data.Dataset.
-Since data for training involves data and ground truth, a flag "train" is defined in the initialization function. When train is True, instance of TestDataset gets a pair of training data and label data. When it is False, the instance gets data only for inference. Value of the flag "train" is set in __init__ function.
-In __getitem__ function, data at index position is supposed to be returned.
-__len__ function returns the overall length of the dataset.
-'''
-class TestDataset(Dataset):
-    def __init__(self, train = True):
-        super(TestDataset, self).__init__()
-        self.train = train
+`'''`
+`TestDataset class is inherited from torch.utils.data.Dataset.`
+`Since data for training involves data and ground truth, a flag "train" is defined in the initialization function. When train is True, instance of TestDataset gets a pair of training data and label data. When it is False, the instance gets data only for inference. Value of the flag "train" is set in __init__ function.`
+`In __getitem__ function, data at index position is supposed to be returned.`
+`__len__ function returns the overall length of the dataset.`
+`'''`
+`class TestDataset(Dataset):`
+    `def __init__(self, train = True):`
+        `super(TestDataset, self).__init__()`
+        `self.train = train`
 
-    def __getitem__(self, index):
-        if self.train:
-            return torch.rand(3, 112, 112), torch.rand(6, 110, 110)
-        else:
-            return torch.rand(3, 112, 112)
+    `def __getitem__(self, index):`
+        `if self.train:`
+            `return torch.rand(3, 112, 112), torch.rand(6, 110, 110)`
+        `else:`
+            `return torch.rand(3, 112, 112)`
 
-    def __len__(self):
-        if self.train:
-            return 100
-        else:
-            return 20
+    `def __len__(self):`
+        `if self.train:`
+            `return 100`
+        `else:`
+            `return 20`
 
-'''
-TestModel class is inherited from torch.nn.Module.
-Operations that will be used in the topology are defined in __init__ function.
-Input data x is supposed to be passed to the forward function. The topology is implemented in the forward function. When perform training/inference, the forward function will be called automatically by passing input data to a model instance.
-'''
-class TestModel(nn.Module):
-    def __init__(self):
-        super(TestModel, self).__init__()
-        self.conv = nn.Conv2d(3, 6, 3)
-        self.norm = nn.BatchNorm2d(6)
-        self.relu = nn.ReLU()
+`'''`
+`TestModel class is inherited from torch.nn.Module.`
+`Operations that will be used in the topology are defined in __init__ function.`
+`Input data x is supposed to be passed to the forward function. The topology is implemented in the forward function. When perform training/inference, the forward function will be called automatically by passing input data to a model instance.`
+`'''`
+`class TestModel(nn.Module):`
+    `def __init__(self):`
+        `super(TestModel, self).__init__()`
+        `self.conv = nn.Conv2d(3, 6, 3)`
+        `self.norm = nn.BatchNorm2d(6)`
+        `self.relu = nn.ReLU()`
 
-    def forward(self, x):
-        x = self.conv(x)
-        x = self.norm(x)
-        x = self.relu(x)
-        return x
+    `def forward(self, x):`
+        `x = self.conv(x)`
+        `x = self.norm(x)`
+        `x = self.relu(x)`
+        `return x`
 
-'''
-Perform training and inference in main function
-'''
-def main():
-    model = TestModel()
-    test_data   = TestDataset(train=False)
-    testLoader  = DataLoader(test_data, batch_size=BS_TEST)
-    model.eval()
-    model = model.to(dpcpp_device)
-    for batch_index, data in enumerate(testLoader):
-        y = model(data.to(dpcpp_device))
+`'''`
+`Perform training and inference in main function`
+`'''`
+`def main():`
+    `model = TestModel()`
+    `test_data   = TestDataset(train=False)`
+    `testLoader  = DataLoader(test_data, batch_size=BS_TEST)`
+    `model.eval()`
+    `model = model.to(dpcpp_device)`
+    `for batch_index, data in enumerate(testLoader):`
+        `y = model(data.to(dpcpp_device))`
 
-if __name__ == '__main__':
-    main()
-    print('[CODE_SAMPLE_COMPLETED_SUCCESFULLY]')
+`if __name__ == '__main__':`
+    `main()`
+    `print('[CODE_SAMPLE_COMPLETED_SUCCESFULLY]')`
 
