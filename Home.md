@@ -11,6 +11,7 @@ Ying Hu (ying.hu@intel.com) provides the complete instructions to install pyTorc
 ## On your local machine:
 
 (Ideally match the OS on Endeavor) 
+### Prepare anaconda environment
 *  Download the Anaconda installer for Linux
    (Verify data integrity with SHA-256 : sha256sum Anaconda3-2020.02-Linux-x86_64.sh if needed)
 * Install
@@ -25,7 +26,7 @@ you can install some packages by conda install or pip install in the myvenv envi
 ./conda install torchvision 
 , which is needed later. 
 
-* Prepare for install PyTorch for dGPU
+### Build and Install PyTorch and PyTorch for dGPU
 1. (still not available) if intel oneAPI AI toolkit already had build-in PyTorch for dGPU, then follow the oneAI toolkits usage guide.
 ./activate myvenv
 ./conda install tensorflow  -c intel
@@ -132,5 +133,142 @@ torchvision               0.6.0                  py38_cpu  [cpuonly]
 * The 1st value of key "envs directories" is the location. Go there and package the whole sub-folder named "myvenv" (the env name in previous step) into an archive.
 cd /home/useraccount/anaconda/envs
 tar -czvf myvenv.tar myvenv
-* Copy the archive to your offline machine which can scp to Endeavor. 
 * Also zip the contents in pkgs folder.
+* Copy the archive to your offline machine which can scp to Endeavor. 
+
+## On Endeavor:
+### Get Endeavor access: https://wiki.ith.intel.com/display/CRTDC/Requesting+Access+to+Endeavour
+access one Endeavor machine 
+access the endeavor log in node:  eln6 : 
+•	207.108.8.122 (eln6)
+•	207.108.8.121 (eln5)
+
+here i use putty to log into eln6  with socket5 proxy-shz.intel.com:1080
+
+
+### Copy files/packages to Endeavor ( as you have limited /home/user space <100mb, preferably /global/panfs01/users/<username> (60G)
+
+Here I use WinSCP to upload package to endeavor eln6   /global/panfs01/users/<username> 
+1. upload Anaconda3-2020.02-Linux-x86_64.sh
+2. upload myvenv.tar and pkg.tar
+3. some device_num.cpp, PyTorch_Helloword.py, env.sh etc files
+4. possibility, you may need the source code of PyTorch and gpu-extension-releases also in case your local machine is not same as Endeavor
+
+### Prepare the environment on Endeavor.
+1. Putty to eln6, then ssh est01  (for intel AI cluster)
+2. cd  /global/panfs01/users/<username>
+3. Install Anaconda3 in /global/panfs01/users/<username>/anaconda
+  bash Anaconda3-2020.02-Linux-x86_64.sh
+(I recommend to use conda init, thus by default conda environment when you log into,  but you can also ignore the conda init and control the conda your self as Goswami, Subrata <subrata.goswami@intel.com> who developed a method to work with Conda on Endeavour - more information is here: https://gitlab.devtools.intel.com/subratag/environments/-/tree/master/endeavour/conda)
+
+4 Navigate to directory ananconda3/bin
+Unzip contents from myvenvs.zip you created on local machine  into envs directory
+Unzip contents created using pkgs from local machine in pkgs folder
+ conda activate myvenv
+ python PyTorch_Helloword.py( the cpu version may work. if no, then please go step 6 )
+
+### Verify that when you run PyTorch for DG1 on Endeavor
+ Please be aware of the opencl is in /opt/crtdc/opencl  and Oneapi is in /opt/intel/oneapi . A wiki with bkms and examples  (link)
+   ssh est01
+   bsub -P O -Is -t 20 -N 1 --constraint=clx8260dg1  -p dgq /bin/bash
+   cd /global/panfs01/users/<username>
+   conda activate myvenv
+   source /opt/crtdc/opencl/2019-09-24/opencl/VAR.sh
+   source env.sh (please edit it based on Endeavor environment)
+   validate the ./device_enum
+   python PyTorch_Helloword.py(cpu)
+    export DNNL_VERBOSE=1
+    python ipex.py (GPU, source code at end of the page) 
+   if it is failed, then you may need to rebuild the PyTorch and gpu-extension-releases
+
+### rebuild the PyTorch and gpu-extension-releases
+   1. WinSCP upload the source code of PyTorch and gpu-extension-releases to  /global/panfs01/users/<username>
+   2. log into enl06, ssh ets01  (you can build on that machine)
+   3. cd /global/panfs01/users/<username>
+   conda activate myvenv
+   source /opt/crtdc/opencl/2019-09-24/opencl/VAR.sh
+   source env.sh (please edit it based on Endeavor environment)
+   validate the ./device_enum
+   4. cd PyTorch 
+       python setup.sh install
+   5. cd  gpu-extension-release`
+      `python setup.py install  
+   6. go back the above validate PyTorch for GPU till success
+
+
+# ipex.py
+
+import torch
+import torch.nn as nn
+from torch.utils import mkldnn
+from torch.utils.data import Dataset, DataLoader
+#import intel_pytorch_extension as ipex
+import torch_ipex
+dpcpp_device = torch.device("dpcpp")
+
+'''
+BS_TRAIN: Batch size for training data
+BS_TEST:  Batch size for testing data
+EPOCHNUM: Number of epoch for training
+'''
+BS_TRAIN = 50
+BS_TEST  = 10
+EPOCHNUM = 2
+
+'''
+TestDataset class is inherited from torch.utils.data.Dataset.
+Since data for training involves data and ground truth, a flag "train" is defined in the initialization function. When train is True, instance of TestDataset gets a pair of training data and label data. When it is False, the instance gets data only for inference. Value of the flag "train" is set in __init__ function.
+In __getitem__ function, data at index position is supposed to be returned.
+__len__ function returns the overall length of the dataset.
+'''
+class TestDataset(Dataset):
+    def __init__(self, train = True):
+        super(TestDataset, self).__init__()
+        self.train = train
+
+    def __getitem__(self, index):
+        if self.train:
+            return torch.rand(3, 112, 112), torch.rand(6, 110, 110)
+        else:
+            return torch.rand(3, 112, 112)
+
+    def __len__(self):
+        if self.train:
+            return 100
+        else:
+            return 20
+
+'''
+TestModel class is inherited from torch.nn.Module.
+Operations that will be used in the topology are defined in __init__ function.
+Input data x is supposed to be passed to the forward function. The topology is implemented in the forward function. When perform training/inference, the forward function will be called automatically by passing input data to a model instance.
+'''
+class TestModel(nn.Module):
+    def __init__(self):
+        super(TestModel, self).__init__()
+        self.conv = nn.Conv2d(3, 6, 3)
+        self.norm = nn.BatchNorm2d(6)
+        self.relu = nn.ReLU()
+
+    def forward(self, x):
+        x = self.conv(x)
+        x = self.norm(x)
+        x = self.relu(x)
+        return x
+
+'''
+Perform training and inference in main function
+'''
+def main():
+    model = TestModel()
+    test_data   = TestDataset(train=False)
+    testLoader  = DataLoader(test_data, batch_size=BS_TEST)
+    model.eval()
+    model = model.to(dpcpp_device)
+    for batch_index, data in enumerate(testLoader):
+        y = model(data.to(dpcpp_device))
+
+if __name__ == '__main__':
+    main()
+    print('[CODE_SAMPLE_COMPLETED_SUCCESFULLY]')
+
