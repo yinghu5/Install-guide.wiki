@@ -1,4 +1,4 @@
-Ying Hu (ying.hu@intel.com) provides the complete instructions to install pyTorch for dGPU on Endeavour. The BKM is based on 
+Ying Hu (ying.hu@intel.com) provides the instructions to install pyTorch for dGPU on Endeavour. The BKM is based on 
  o	TensorFlow: https://gitlab.devtools.intel.com/tf/intel-tensorflow-gpu/-/blob/ats-perf-preview-ww33/README.md
  o	PyTorch: https://gitlab.devtools.intel.com/intel-pytorch-extension/gpu-extension-release/-/blob/preview2/README.md
  o	Tensorflow on endeavor: https://wiki.ith.intel.com/display/CRTDC/Installing+Intel+distribution+of+Tensorflow+on+Endeavor
@@ -71,35 +71,35 @@ if some python is missing, you can pip or conda install, then rebuild PyTorch ti
 `export PATH=${DPCPP_ROOT}/bin:$PATH`
 
    * Validate the dpcpp was works for example:
-     // source file: device_enum.cpp
-#include <CL/sycl.hpp>
-#include <stdlib.h>
-#include <iostream>
+`     // source file: device_enum.cpp`
+`#include <CL/sycl.hpp>`
+`#include <stdlib.h>`
+`#include <iostream>`
 
-void enumDevices(void) {
-  auto platform_list = cl::sycl::platform::get_platforms();
-  int pidx = 1;
-  for(const auto& platform : platform_list){
-    auto device_list = platform.get_devices();
-    int didx = 1;
-    for(const auto& device : device_list){
-      printf("platform-%d device-%d ...\n", pidx, didx);
-      if (device.is_gpu()) {
-        std::cout << device.get_info<cl::sycl::info::device::name>() << std::endl;
-        std::cout << device.get_info<cl::sycl::info::device::vendor>() << std::endl;
-      } else {
-        printf("Non-GPU device\n");
-      }
-      didx++;
-    }
-    pidx++;
-  }
-}
+`void enumDevices(void) {`
+  `auto platform_list = cl::sycl::platform::get_platforms();`
+  `int pidx = 1;`
+  `for(const auto& platform : platform_list){`
+    `auto device_list = platform.get_devices();`
+    `int didx = 1;`
+    `for(const auto& device : device_list){`
+      `printf("platform-%d device-%d ...\n", pidx, didx);`
+      `if (device.is_gpu()) {`
+        `std::cout << device.get_info<cl::sycl::info::device::name>() << std::endl;`
+        `std::cout << device.get_info<cl::sycl::info::device::vendor>() << std::endl;`
+      `} else {`
+        `printf("Non-GPU device\n");`
+      `}`
+      `didx++;`
+    `}`
+    `pidx++;`
+  `}`
+`}`
 
-int main() {
-  enumDevices();
-  return 0;
-}
+`int main() {`
+ ` `enumDevices();``
+  `return 0;`
+`}`
  
      clang++ -I $DPCPP_ROOT/include/sycl device_enum.cpp -L $DPCPP_ROOT/lib -fsycl -o device_enum
     ./device_enum
@@ -109,14 +109,14 @@ int main() {
   platform-2 device-1 ...
   Intel(R) Gen9 HD Graphics NEO
   Intel(R) Corporation 
-   * build 
+   * build gpu-extension-release
 make sure you are in myvenv environment by 
 `conda activate myvenv` 
 `cd gpu-extension-release`
 `pip install -r requirements.txt`
 `source ~/env.sh`  you create before 
 `python3 setup.py install `
-if some python is missing, you can pip or conda install, then rebuild till success
+if some python package is missing, you can pip or conda install, then rebuild till success
 
 ### Package the environment
 * Note down the version of PyTorch and ipex
@@ -126,7 +126,8 @@ it will show below
 torch                     1.5.0a0+94f2c5a          pypi_0    pypi
 torch-ipex                0.1                      pypi_0    pypi
 torchvision               0.6.0                  py38_cpu  [cpuonly] 
-  and you can test get-start PyTorch program in the environment
+ * Validate get-start PyTorch program in the environment
+   python PyTorch-helloword.py from oneAPI AI sample
 * Find where the environments are stored with
 ./conda info
 
@@ -181,7 +182,7 @@ Unzip contents created using pkgs from local machine in pkgs folder
     python ipex.py (GPU, source code at end of the page) 
    if it is failed, then you may need to rebuild the PyTorch and gpu-extension-releases
 
-### rebuild the PyTorch and gpu-extension-releases
+### Rebuild the PyTorch and gpu-extension-releases in endeavor environment
    1. WinSCP upload the source code of PyTorch and gpu-extension-releases to  /global/panfs01/users/<username>
    2. log into enl06, ssh ets01  (you can build on that machine)
    3. cd /global/panfs01/users/<username>
